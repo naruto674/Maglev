@@ -5,12 +5,29 @@ on:
   push:
     branches: [ main ]
 
+permissions:
+  contents: read
+
 jobs:
+  rust:
+    uses: ./.github/workflows/_rust-android.yml
+    with:
+      abis: 'arm64-v8a'
+      cache-so: true
+      save-cache: true
+
   build-apk:
+    needs: rust
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Download compiled Rust library
+        uses: actions/download-artifact@v4
+        with:
+          name: jniLibs-arm64-v8a
+          path: jniLibs-download
 
       - name: Setup Node.js 22
         uses: actions/setup-node@v4
@@ -28,6 +45,12 @@ jobs:
 
       - name: Generate Android project (Expo Prebuild)
         run: npx expo prebuild --platform android --no-install
+
+      - name: Copy libmaglev_core.so into android/app/src/main/jniLibs
+        run: |
+          mkdir -p android/app/src/main/jniLibs/arm64-v8a
+          cp jniLibs-download/arm64-v8a/libmaglev_core.so android/app/src/main/jniLibs/arm64-v8a/libmaglev_core.so
+          ls -lh android/app/src/main/jniLibs/arm64-v8a/
 
       - name: Build arm64-v8a Standalone APK
         working-directory: android
