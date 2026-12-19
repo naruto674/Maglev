@@ -56,8 +56,18 @@ jobs:
         working-directory: android
         run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon
 
+      - name: Keep only arm64-v8a APK
+        run: |
+          mkdir -p out-apk
+          if ls android/app/build/outputs/apk/release/*arm64-v8a*.apk 1> /dev/null 2>&1; then
+            cp android/app/build/outputs/apk/release/*arm64-v8a*.apk out-apk/
+          else
+            cp android/app/build/outputs/apk/release/app-release.apk out-apk/
+          fi
+          ls -lh out-apk/
+
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: Maglev-LiquidGlass-arm64-v8a-Release
-          path: android/app/build/outputs/apk/release/*.apk
+          path: out-apk/*.apk
