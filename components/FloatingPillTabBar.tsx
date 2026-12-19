@@ -1,16 +1,16 @@
-import React from 'react';
-import { StyleSheet, View, Text, Pressable, Platform } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Animated,
+  LayoutChangeEvent,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LiquidGlassCard } from './LiquidGlassCard';
-
-export interface FloatingTabItem {
-  key: string;
-  routeName: string;
-  label: string;
-  isFocused: boolean;
-  onPress: () => void;
-  onLongPress?: () => void;
-}
+import { PixelIcon, type PixelIconName } from './PixelIcon';
 
 interface FloatingPillTabBarProps {
   state: any;
@@ -19,110 +19,196 @@ interface FloatingPillTabBarProps {
   isDark?: boolean;
 }
 
-// Custom tab order and display labels
-const TAB_CONFIG: Record<string, { label: string; order: number }> = {
-  browser: { label: 'Home', order: 1 },
-  transfers: { label: 'Download', order: 2 },
-  index: { label: 'Download', order: 2 },
-  search: { label: 'Search', order: 3 },
-  feeds: { label: 'Feeds', order: 4 },
-  settings: { label: 'Settings', order: 5 },
+// Sirf 4 options: Home, Download, Search, Settings
+const TAB_CONFIG: Record<
+  string,
+  { label: string; order: number; icon: PixelIconName }
+> = {
+  browse: { label: 'Home', order: 1, icon: 'tab-browse' },
+  index: { label: 'Download', order: 2, icon: 'tab-transfers' },
+  search: { label: 'Search', order: 3, icon: 'tab-search' },
+  settings: { label: 'Settings', order: 4, icon: 'tab-settings' },
 };
+
+const ROW_PADDING = 6;
 
 export function FloatingPillTabBar({
   state,
   descriptors,
   navigation,
-  isDark = true,
 }: FloatingPillTabBarProps) {
   const insets = useSafeAreaInsets();
-  const bottomOffset = Math.max(insets.bottom, 12);
+  const bottomOffset = Math.max(insets.bottom, 14);
+  const [barWidth, setBarWidth] = useState(0);
 
-  // Build sorted list with Browser -> Home (1st) and Transfers -> Download (2nd)
-  const sortedRoutes = [...state.routes]
-    .map((route: any, index: number) => {
-      const config = TAB_CONFIG[route.name.toLowerCase()];
-      return {
-        route,
-        index,
-        order: config ? config.order : 99,
-        label: config
-          ? config.label
-          : descriptors[route.key]?.options?.title ?? route.name,
-      };
-    })
-    .sort((a, b) => a.order - b.order);
+  // Sirf Home, Download, Search, Settings dikhayenge
+  const visibleTabs = useMemo(() => {
+    return [...state.routes]
+      .map((route: any, index: number) => {
+        const key = route.name.toLowerCase();
+        const cfg = TAB_CONFIG[key];
+        if (!cfg) return null;
+        return {
+          route,
+          index,
+          label: cfg.label,
+          order: cfg.order,
+          icon: cfg.icon,
+        };
+      })
+      .filter(Boolean)
+      .sort((a: any, b: any) => a.order - b.order) as Array<{
+      route: any;
+      index: number;
+      label: string;
+      order: number;
+      icon: PixelIconName;
+    }>;
+  }, [state.routes]);
+
+  const activePosition = Math.max(
+    0,
+    visibleTabs.findIndex((t) => t.index === state.index),
+  );
+
+  const tabCount = Math.max(visibleTabs.length, 1);
+  const innerWidth = Math.max(barWidth - ROW_PADDING * 2, 0);
+  const tabWidth = innerWidth / tabCount;
+
+  // Smooth spring sliding pill indicator
+  const slideX = useRef(new Animated.Value(0)).current;
+  const pressScale = useRef(
+    visibleTabs.map(() => new Animated.Value(1)),
+  ).current;
+
+  useEffect(() => {
+    if (tabWidth <= 0) return;
+    Animated.spring(slideX, {
+      toValue: activePosition * tabWidth,
+      useNativeDriver: true,
+      damping: 20,
+      stiffness: 220,
+      mass: 0.9,
+    }).start();
+  }, [activePosition, tabWidth, slideX]);
+
+  const onLayout = (e: LayoutChangeEvent) => {
+    const w = e.nativeEvent.layout.width;
+    if (w > 0 && Math.abs(w - barWidth) > 1) {
+      setBarWidth(w);
+    }
+  };
 
   return (
     <View
       pointerEvents="box-none"
       style={[styles.wrapper, { bottom: bottomOffset }]}
     >
-      <LiquidGlassCard
-        isDark={isDark}
-        intensity={55}
-        borderRadius={999}
-        style={styles.pillContainer}
-      >
-        <View style={styles.row}>
-          {sortedRoutes.map(({ route, index, label }) => {
-            const { options } = descriptors[route.key];
-            const isFocused = state.index === index;
-
-            const onPress = () => {
-              const event = navigation.emit({
-                type: 'tabPress',
-                target: route.key,
-                canPreventDefault: true,
-              });
-              if (!isFocused && !event.defaultPrevented) {
-                navigation.navigate(route.name, route.params);
-              }
-            };
-
-            const onLongPress = () => {
-              navigation.emit({
-                type: 'tabLongPress',
-                target: route.key,
-              });
-            };
-
-            return (
-              <Pressable
-                key={route.key}
-                accessibilityRole="button"
-                accessibilityState={isFocused ? { selected: true } : {}}
-                accessibilityLabel={options.tabBarAccessibilityLabel ?? label}
-                onPress={onPress}
-                onLongPress={onLongPress}
+      <View style={styles.shadowShell}>
+        <LiquidGlassCard
+          isDark={false}
+          intensity={72}
+          borderRadius={999}
+          style={styles.glassPill}
+        >
+          <View style={styles.row} onLayout={onLayout}>
+            {/* Sliding active glass capsule */}
+            {tabWidth > 0 && (
+              <Animated.View
+                pointerEvents="none"
                 style={[
-                  styles.tabButton,
-                  isFocused && (isDark ? styles.activePillDark : styles.activePillLight),
+                  styles.activeCapsule,
+                  {
+                    width: tabWidth,
+                    transform: [{ translateX: slideX }],
+                  },
                 ]}
-              >
-                <Text
-                  numberOfLines={1}
-                  style={[
-                    styles.label,
-                    {
-                      color: isFocused
-                        ? isDark
-                          ? '#FFFFFF'
-                          : '#0A0A0A'
-                        : isDark
-                          ? 'rgba(255,255,255,0.62)'
-                          : 'rgba(0,0,0,0.55)',
-                      fontWeight: isFocused ? '700' : '500',
-                    },
-                  ]}
+              />
+            )}
+
+            {visibleTabs.map((tab, i) => {
+              const { route, index, label, icon } = tab;
+              const { options } = descriptors[route.key];
+              const isFocused = state.index === index;
+              const scaleAnim = pressScale[i] ?? new Animated.Value(1);
+
+              const handlePressIn = () => {
+                Animated.spring(scaleAnim, {
+                  toValue: 0.92,
+                  useNativeDriver: true,
+                  speed: 40,
+                  bounciness: 6,
+                }).start();
+              };
+
+              const handlePressOut = () => {
+                Animated.spring(scaleAnim, {
+                  toValue: 1,
+                  useNativeDriver: true,
+                  speed: 24,
+                  bounciness: 10,
+                }).start();
+              };
+
+              const onPress = () => {
+                const event = navigation.emit({
+                  type: 'tabPress',
+                  target: route.key,
+                  canPreventDefault: true,
+                });
+                if (!isFocused && !event.defaultPrevented) {
+                  navigation.navigate(route.name, route.params);
+                }
+              };
+
+              const onLongPress = () => {
+                navigation.emit({
+                  type: 'tabLongPress',
+                  target: route.key,
+                });
+              };
+
+              const tint = isFocused ? '#007AFF' : '#3C3C43';
+
+              return (
+                <Pressable
+                  key={route.key}
+                  accessibilityRole="button"
+                  accessibilityState={isFocused ? { selected: true } : {}}
+                  accessibilityLabel={options.tabBarAccessibilityLabel ?? label}
+                  onPress={onPress}
+                  onLongPress={onLongPress}
+                  onPressIn={handlePressIn}
+                  onPressOut={handlePressOut}
+                  style={styles.tabButton}
                 >
-                  {label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      </LiquidGlassCard>
+                  <Animated.View
+                    style={[
+                      styles.tabInner,
+                      { transform: [{ scale: scaleAnim }] },
+                    ]}
+                  >
+                    <PixelIcon name={icon} size={20} color={tint} />
+                    <Text
+                      numberOfLines={1}
+                      style={[
+                        styles.label,
+                        {
+                          color: tint,
+                          fontWeight: isFocused ? '700' : '500',
+                          opacity: isFocused ? 1 : 0.78,
+                        },
+                      ]}
+                    >
+                      {label}
+                    </Text>
+                  </Animated.View>
+                </Pressable>
+              );
+            })}
+          </View>
+        </LiquidGlassCard>
+      </View>
     </View>
   );
 }
@@ -135,43 +221,69 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     zIndex: 100,
   },
-  pillContainer: {
+  shadowShell: {
     width: '100%',
     maxWidth: 420,
     borderRadius: 999,
     ...Platform.select({
-      android: { elevation: 12 },
+      android: {
+        elevation: 14,
+        shadowColor: '#000',
+      },
       ios: {
         shadowColor: '#000',
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.35,
-        shadowRadius: 16,
+        shadowOffset: { width: 0, height: 10 },
+        shadowOpacity: 0.14,
+        shadowRadius: 20,
       },
     }),
+  },
+  glassPill: {
+    borderRadius: 999,
+    backgroundColor: 'rgba(255, 255, 255, 0.72)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.92)',
+    overflow: 'hidden',
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-around',
-    paddingHorizontal: 6,
-    paddingVertical: 6,
+    padding: ROW_PADDING,
+    position: 'relative',
+  },
+  activeCapsule: {
+    position: 'absolute',
+    top: ROW_PADDING,
+    bottom: ROW_PADDING,
+    left: ROW_PADDING,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255, 255, 255, 0.95)',
+    borderWidth: 1,
+    borderColor: 'rgba(0, 122, 255, 0.16)',
+    ...Platform.select({
+      android: { elevation: 3 },
+      ios: {
+        shadowColor: '#007AFF',
+        shadowOffset: { width: 0, height: 3 },
+        shadowOpacity: 0.12,
+        shadowRadius: 8,
+      },
+    }),
   },
   tabButton: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 10,
-    paddingHorizontal: 8,
-    borderRadius: 999,
+    paddingVertical: 8,
+    zIndex: 2,
   },
-  activePillDark: {
-    backgroundColor: 'rgba(255, 255, 255, 0.18)',
-  },
-  activePillLight: {
-    backgroundColor: 'rgba(0, 0, 0, 0.08)',
+  tabInner: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
   },
   label: {
-    fontSize: 12,
-    letterSpacing: 0.2,
+    fontSize: 11,
+    letterSpacing: 0.15,
   },
 });
