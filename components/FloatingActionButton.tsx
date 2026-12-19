@@ -1,6 +1,5 @@
 import React from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 interface FloatingActionButtonProps {
@@ -15,7 +14,6 @@ export function FloatingActionButton({
   accessibilityLabel = 'Add download',
 }: FloatingActionButtonProps) {
   const insets = useSafeAreaInsets();
-  // Sits cleanly above the 64px floating pill tab bar (12px gap + bar height + 16px margin)
   const bottomOffset = Math.max(insets.bottom, 12) + 80;
 
   return (
@@ -33,7 +31,7 @@ export function FloatingActionButton({
           pressed && { transform: [{ scale: 0.92 }], opacity: 0.9 },
         ]}
       >
-        <Ionicons name="add" size={28} color="#FFFFFF" />
+        <Text style={styles.plus}>+</Text>
       </Pressable>
     </View>
   );
@@ -63,5 +61,13 @@ const styles = StyleSheet.create({
         shadowRadius: 10,
       },
     }),
+  },
+  plus: {
+    color: '#FFFFFF',
+    fontSize: 32,
+    fontWeight: '400',
+    lineHeight: 34,
+    includeFontPadding: false,
+    marginTop: -2,
   },
 });
