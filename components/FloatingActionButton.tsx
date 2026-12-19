@@ -1,37 +1,67 @@
-import React, { useMemo } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { useTheme } from '../context/ThemeContext';
-import { ThemeColors, radius, spacing } from '../constants/theme';
-import { PixelIcon } from './PixelIcon';
-import { PressableScale } from './ui';
+import React from 'react';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-export interface FloatingActionButtonProps {
+interface FloatingActionButtonProps {
   onPress: () => void;
+  buttonRef?: React.RefObject<any>;
   accessibilityLabel?: string;
-  buttonRef?: React.Ref<any>;
 }
 
-export function FloatingActionButton({ onPress, accessibilityLabel = 'Add a link or torrent', buttonRef }: FloatingActionButtonProps) {
-  const { colors } = useTheme();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
+export function FloatingActionButton({
+  onPress,
+  buttonRef,
+  accessibilityLabel = 'Add download',
+}: FloatingActionButtonProps) {
+  const insets = useSafeAreaInsets();
+  // Sits cleanly above the 64px floating pill tab bar (12px gap + bar height + 16px margin)
+  const bottomOffset = Math.max(insets.bottom, 12) + 80;
+
   return (
-    <View style={styles.anchor} pointerEvents="box-none">
-      <PressableScale pressableRef={buttonRef} onPress={onPress} haptic="tap" accessibilityRole="button" accessibilityLabel={accessibilityLabel} style={styles.fab}>
-        <PixelIcon name="plus" size={24} color={colors.onAccent} />
-      </PressableScale>
+    <View
+      pointerEvents="box-none"
+      style={[styles.container, { bottom: bottomOffset }]}
+    >
+      <Pressable
+        ref={buttonRef}
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel}
+        onPress={onPress}
+        style={({ pressed }) => [
+          styles.fab,
+          pressed && { transform: [{ scale: 0.92 }], opacity: 0.9 },
+        ]}
+      >
+        <Ionicons name="add" size={28} color="#FFFFFF" />
+      </Pressable>
     </View>
   );
 }
 
-const makeStyles = (c: ThemeColors) =>
-  StyleSheet.create({
-    anchor: { position: 'absolute', right: spacing.lg, bottom: spacing.lg },
-    fab: {
-      width: 56,
-      height: 56,
-      borderRadius: radius.lg,
-      backgroundColor: c.accent,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-  });
+const styles = StyleSheet.create({
+  container: {
+    position: 'absolute',
+    right: 20,
+    zIndex: 60,
+  },
+  fab: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: '#007AFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...Platform.select({
+      android: {
+        elevation: 8,
+      },
+      ios: {
+        shadowColor: '#007AFF',
+        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: 0.32,
+        shadowRadius: 10,
+      },
+    }),
+  },
+});
