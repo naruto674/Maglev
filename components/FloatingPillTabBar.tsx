@@ -9,7 +9,6 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 
 interface FloatingPillTabBarProps {
   state: any;
@@ -17,36 +16,14 @@ interface FloatingPillTabBarProps {
   navigation: any;
 }
 
-type IoniconName = React.ComponentProps<typeof Ionicons>['name'];
-
 const TAB_CONFIG: Record<
   string,
-  { label: string; order: number; icon: IoniconName; iconActive: IoniconName }
+  { label: string; order: number; glyph: string }
 > = {
-  browse: {
-    label: 'Home',
-    order: 1,
-    icon: 'globe-outline',
-    iconActive: 'globe',
-  },
-  index: {
-    label: 'Download',
-    order: 2,
-    icon: 'arrow-down-circle-outline',
-    iconActive: 'arrow-down-circle',
-  },
-  search: {
-    label: 'Search',
-    order: 3,
-    icon: 'search-outline',
-    iconActive: 'search',
-  },
-  settings: {
-    label: 'Settings',
-    order: 4,
-    icon: 'settings-outline',
-    iconActive: 'settings',
-  },
+  browse: { label: 'Home', order: 1, glyph: '⌂' },
+  index: { label: 'Download', order: 2, glyph: '↓' },
+  search: { label: 'Search', order: 3, glyph: '⌕' },
+  settings: { label: 'Settings', order: 4, glyph: '⚙' },
 };
 
 const ROW_PADDING = 6;
@@ -73,8 +50,7 @@ export function FloatingPillTabBar({
           index,
           label: cfg.label,
           order: cfg.order,
-          icon: cfg.icon,
-          iconActive: cfg.iconActive,
+          glyph: cfg.glyph,
         };
       })
       .filter(Boolean)
@@ -83,8 +59,7 @@ export function FloatingPillTabBar({
       index: number;
       label: string;
       order: number;
-      icon: IoniconName;
-      iconActive: IoniconName;
+      glyph: string;
     }>;
   }, [state?.routes]);
 
@@ -139,7 +114,7 @@ export function FloatingPillTabBar({
         )}
 
         {visibleTabs.map((tab) => {
-          const { route, index, label, icon, iconActive } = tab;
+          const { route, index, label, glyph } = tab;
           const options = descriptors?.[route.key]?.options ?? {};
           const isFocused = state?.index === index;
 
@@ -183,11 +158,14 @@ export function FloatingPillTabBar({
                 pressed && { opacity: 0.72, transform: [{ scale: 0.94 }] },
               ]}
             >
-              <Ionicons
-                name={isFocused ? iconActive : icon}
-                size={22}
-                color={tint}
-              />
+              <Text
+                style={[
+                  styles.iconGlyph,
+                  { color: tint, fontWeight: isFocused ? '700' : '500' },
+                ]}
+              >
+                {glyph}
+              </Text>
               <Text
                 numberOfLines={1}
                 style={[
@@ -254,9 +232,14 @@ const styles = StyleSheet.create({
     height: '100%',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 2,
+    gap: 1,
     zIndex: 2,
     borderRadius: 999,
+  },
+  iconGlyph: {
+    fontSize: 19,
+    lineHeight: 22,
+    includeFontPadding: false,
   },
   label: {
     fontSize: 11,
